@@ -82,6 +82,73 @@ class Instance:
         """True, wenn Fahrzeug alle von Kunde benoetigten Skills besitzt (R_c Teilmenge Q_b)."""
         return self.cust_skills[customer].issubset(self.veh_skills[vehicle])
 
+    def plot(self, routes=None, show_ids: bool = False, ax=None):
+        """Visualisiert die Instanz und optional die Touren einer Loesung.
+
+        Kunden werden als Punkte gezeichnet -- Groesse proportional zum Profit,
+        Farbe nach Anzahl benoetigter Skills. Der Depot (Knoten 0) ist ein roter
+        Stern.
+
+        routes   : optional eine Loesung ODER ein Mapping {Fahrzeug: [Kunden...]}.
+                   Ihr koennt direkt 'sol' oder 'sol.routes' uebergeben; dann werden
+                   die Touren 0 -> ... -> 0 je Fahrzeug als Linienzug eingezeichnet.
+        show_ids : Kundennummern annotieren (bei grossen Instanzen unuebersichtlich).
+        ax       : optional eine bestehende matplotlib-Achse.
+
+        Gibt die Achse zurueck. Benoetigt matplotlib (in Colab vorhanden).
+        """
+        try:
+            import matplotlib.pyplot as plt
+        except ImportError as exc:  # pragma: no cover
+            raise ImportError("Zum Plotten wird matplotlib benoetigt "
+                              "(in Colab vorhanden, sonst: pip install matplotlib)") from exc
+
+        if ax is None:
+            _, ax = plt.subplots(figsize=(7, 7))
+
+        cust = list(self.customers())
+        xs = [self.coords[c][0] for c in cust]
+        ys = [self.coords[c][1] for c in cust]
+        profits = [self.profits[c] for c in cust]
+        nskills = [len(self.cust_skills[c]) for c in cust]
+        max_p = max(profits) if profits else 1
+        sizes = [20 + 80 * (p / max_p) for p in profits]
+
+        sc = ax.scatter(xs, ys, s=sizes, c=nskills, cmap="viridis", alpha=0.85,
+                        edgecolors="black", linewidths=0.3, zorder=2)
+        cbar = ax.figure.colorbar(sc, ax=ax, shrink=0.8)
+        cbar.set_label("benoetigte Skills pro Kunde")
+
+        # Depot
+        dx, dy = self.coords[DEPOT]
+        ax.scatter([dx], [dy], marker="*", s=400, c="red", edgecolors="black",
+                   linewidths=0.6, zorder=4, label="Depot")
+
+        if show_ids:
+            for c, x, y in zip(cust, xs, ys):
+                ax.annotate(str(c), (x, y), fontsize=6, zorder=3)
+
+        # optionale Touren
+        if routes is not None:
+            route_map = routes.routes if hasattr(routes, "routes") else routes
+            cmap = plt.get_cmap("tab10")
+            label_routes = self.num_vehicles <= 12  # bei vielen Fahrzeugen Legende sparen
+            for v, seq in route_map.items():
+                if not seq:
+                    continue
+                path = [DEPOT, *seq, DEPOT]
+                px = [self.coords[i][0] for i in path]
+                py = [self.coords[i][1] for i in path]
+                ax.plot(px, py, "-", color=cmap(v % 10), linewidth=1.2, alpha=0.9,
+                        zorder=1, label=f"Fahrzeug {v + 1}" if label_routes else None)
+
+        ax.set_title(self.name)
+        ax.set_xlabel("x")
+        ax.set_ylabel("y")
+        ax.set_aspect("equal", adjustable="datalim")
+        ax.legend(loc="best", fontsize=8)
+        return ax
+
     def __repr__(self) -> str:
         return (f"Instance({self.name!r}, C={self.num_customers}, "
                 f"B={self.num_vehicles}, S={self.num_skills})")
