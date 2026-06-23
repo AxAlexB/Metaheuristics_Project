@@ -80,7 +80,7 @@ class RouteEval:
 
     def penalty(self, weights: "PenaltyWeights" = DEFAULT_WEIGHTS) -> float:
         """Gesamtstrafe dieser Tour gemaess den Gewichten (0.0 wenn zulaessig)."""
-        return (weights.time_window * self.tw_violation
+        return 0,(weights.time_window * self.tw_violation
                 + weights.shift * self.shift_violation
                 + weights.skill * self.skill_violation)
 
